@@ -1,4 +1,7 @@
-import { saveDataset } from "./storage.js";
+import { saveDataset, loadDataset } from "./storage.js";
+
+// Fixed dataset stored in the repo (served as a static asset)
+export const FIXED_DATASET_URL = "./data/silo-data.xlsx";
 
 const ALLOWED_SHEETS = ["Results","Skaters","Relay","Teams","WT Names"];
 const BLOCKED_SHEETS = ["Rijder draaitabel","Toernooi draaitabel","Relay draaitabel","relay draaitabl","toernooi draaitabel","rijder draaitabel"];
@@ -129,8 +132,7 @@ function sheetToRows(wb, sheetName){
   return XLSX.utils.sheet_to_json(ws, { defval:"" });
 }
 
-export async function importExcelFile(file){
-  const buf = await file.arrayBuffer();
+async function importExcelArrayBuffer(buf, { fileName="", fileSource="", fileUrl="" } = {}){
   const wb = XLSX.read(buf, { type:"array" });
 
   // Find whitelisted sheets (case-insensitive)
@@ -204,6 +206,9 @@ export async function importExcelFile(file){
   });
 
   const meta = {
+    fileName,
+    fileSource,
+    fileUrl,
     allowedSheets: Object.values(found),
     ignoredSheets: presentBlocked,
     rowCounts: {
@@ -225,4 +230,36 @@ export async function importExcelFile(file){
   }, meta);
 
   return { meta };
+}
+
+export async function importExcelFile(file){
+  const buf = await file.arrayBuffer();
+  return importExcelArrayBuffer(buf, {
+    fileName: file?.name || "",
+    fileSource: "upload"
+  });
+}
+
+export async function importExcelFromUrl(url = FIXED_DATASET_URL, fileName = "silo-data.xlsx"){
+  const res = await fetch(url, { cache:"no-store" });
+  if(!res.ok){
+    throw new Error(`Kon datasetbestand niet laden (${res.status}). Controleer of '${url}' in de repo staat.`);
+  }
+  const buf = await res.arrayBuffer();
+  return importExcelArrayBuffer(buf, {
+    fileName,
+    fileSource: "repo",
+    fileUrl: url
+  });
+}
+
+/**
+ * Ensures a dataset is available in IndexedDB.
+ * If none is present, we load the fixed Excel from the repo.
+ */
+export async function ensureFixedDatasetLoaded(){
+  const existing = await loadDataset();
+  if(existing?.results?.length) return { fromCache:true };
+  const out = await importExcelFromUrl();
+  return { fromCache:false, ...out };
 }

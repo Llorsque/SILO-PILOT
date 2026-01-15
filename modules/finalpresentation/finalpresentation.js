@@ -1,6 +1,7 @@
 import { el, clear } from "../../core/dom.js";
 import { sectionCard } from "../../core/layout.js";
 import { loadDataset } from "../../core/storage.js";
+import { ensureFixedDatasetLoaded } from "../../core/excel.js";
 
 function injectFinalPresStyles(){
   const id = "silo-finalpres-styles";
@@ -295,6 +296,9 @@ export async function mountFinalPresentation(root){
   injectFinalPresStyles();
   clear(root);
 
+  // Auto-load fixed dataset if needed
+  try{ await ensureFixedDatasetLoaded(); }catch(e){ /* handled below */ }
+
   const ds = await loadDataset();
 
   const state = {
@@ -333,7 +337,7 @@ export async function mountFinalPresentation(root){
 function renderTopResults(pick){
   const lines = ds ? getTopResults(ds, pick.name) : [];
   if(!ds){
-    return el("div", { class:"notice" }, "Upload eerst een dataset om resultaten te tonen.");
+    return el("div", { class:"notice" }, "Geen dataset beschikbaar om resultaten te tonen. Ga terug naar Menu om de vaste dataset opnieuw te laden.");
   }
 
   const wrap = el("div");
@@ -458,7 +462,7 @@ function renderTopResults(pick){
 
     // Dataset missing notice
     if(!ds){
-      content.unshift(el("div", { class:"notice" }, "Nog geen dataset geladen. Upload eerst een Excel in het hoofdmenu."));
+      content.unshift(el("div", { class:"notice" }, "Nog geen dataset geladen. Ga terug naar Menu om de vaste dataset opnieuw te laden."));
     }
 
     root.appendChild(sectionCard({

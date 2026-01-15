@@ -1,7 +1,7 @@
 import { el, clear } from "../../core/dom.js";
 import { sectionCard } from "../../core/layout.js";
 import { router } from "../../core/router.js";
-import { importExcelFile } from "../../core/excel.js";
+import { ensureFixedDatasetLoaded, importExcelFromUrl, FIXED_DATASET_URL } from "../../core/excel.js";
 import { loadMeta, clearDataset } from "../../core/storage.js";
 
 function menuBtn(title, desc, route){
@@ -35,53 +35,54 @@ function showPopup(title, message){
 export function mountHome(root){
   clear(root);
 
-  // Hidden file input; we only expose the Upload button.
-  const fileInput = el("input", { type:"file", accept:".xlsx,.xls", style:"display:none" });
+  const status = el("div", { style:"color:var(--muted); font-size:12px" }, "Dataset laden…");
 
-  const status = el("div", { style:"color:var(--muted); font-size:12px" }, "");
-
-  function refreshStatus(){
-    const meta = loadMeta();
-    status.textContent = meta?.fileName ? meta.fileName : "Geen dataset gekoppeld.";
+  function fmtUpdated(iso){
+    if(!iso) return "";
+    const d = new Date(iso);
+    if(isNaN(d.getTime())) return "";
+    return d.toLocaleString("nl-NL");
   }
 
-  const btnUpload = el("button", { class:"btn", type:"button" }, "Upload Excel");
-  btnUpload.addEventListener("click", ()=> fileInput.click());
+  async function refreshStatus(){
+    const meta = loadMeta();
+    if(!meta?.fileName){
+      status.textContent = "Geen dataset geladen.";
+      return;
+    }
+    const src = meta.fileSource === "repo" ? "vaste dataset (repo)" : (meta.fileSource || "dataset");
+    status.textContent = `${meta.fileName} — ${src}${meta.updatedAt ? ` — bijgewerkt: ${fmtUpdated(meta.updatedAt)}` : ""}`;
+  }
 
-  fileInput.addEventListener("change", async ()=>{
-    const f = fileInput.files?.[0];
-    if(!f) return;
-
-    btnUpload.disabled = true;
-    btnUpload.textContent = "Uploaden…";
-
+  const btnReload = el("button", { class:"btn", type:"button" }, "Herlaad vaste dataset");
+  btnReload.addEventListener("click", async ()=>{
+    btnReload.disabled = true;
+    btnReload.textContent = "Laden…";
     try{
-      const res = await importExcelFile(f);
-      refreshStatus();
-      showPopup("Dataset gekoppeld", res?.meta?.fileName ? `✅ ${res.meta.fileName}` : "✅ Upload succesvol");
+      const res = await importExcelFromUrl(FIXED_DATASET_URL, "silo-data.xlsx");
+      await refreshStatus();
+      showPopup("Dataset geladen", res?.meta?.fileName ? `✅ ${res.meta.fileName}` : "✅ Dataset geladen");
     }catch(err){
       console.error(err);
-      showPopup("Import mislukt", err?.message || String(err));
+      showPopup("Dataset laden mislukt", err?.message || String(err));
     }finally{
-      btnUpload.disabled = false;
-      btnUpload.textContent = "Upload Excel";
-      fileInput.value = "";
+      btnReload.disabled = false;
+      btnReload.textContent = "Herlaad vaste dataset";
     }
   });
 
-  const btnClear = el("button", { class:"btn btn--ghost", type:"button" }, "Ontkoppel / verwijderen");
+  const btnClear = el("button", { class:"btn btn--ghost", type:"button" }, "Wis lokale cache");
   btnClear.addEventListener("click", async ()=>{
     await clearDataset();
-    refreshStatus();
+    await refreshStatus();
+    showPopup("Cache gewist", "Lokale opslag is leeggemaakt. SILO laadt de vaste dataset opnieuw zodra je een module opent (of als je op 'Herlaad' klikt)." );
   });
-
-  refreshStatus();
 
   const controls = el("div", { class:"card", style:"margin-bottom:14px" }, [
     el("div", { class:"card__title" }, "Dataset"),
+    el("div", { class:"card__sub" }, "SILO gebruikt een vaste Excel uit de repo (geen upload meer)."),
     el("div", { class:"hr" }),
-    fileInput,
-    el("div", { class:"row" }, [btnUpload, btnClear]),
+    el("div", { class:"row" }, [btnReload, btnClear]),
     el("div", { style:"height:8px" }),
     status
   ]);
@@ -93,9 +94,23 @@ export function mountHome(root){
     menuBtn("Kampioenen", "Top 3 per toernooi, seizoen, afstand en sekse.", "champions"),
     menuBtn("Biografie", "Profiel en volledige resultaten per rijder.", "biography"),
     menuBtn("A Final presentation", "Startposities kiezen en presenteren (2 tegelijk).", "finalpresentation"),
+    menuBtn("Excel-overzicht", "Bekijk de inhoud van de vaste Excel (tabellen & meta).", "exceloverview"),
   ]);
 
   root.appendChild(controls);
+
+  // Auto-load fixed dataset if needed
+  (async ()=>{
+    try{
+      await ensureFixedDatasetLoaded();
+    }catch(err){
+      console.error(err);
+      showPopup("Dataset laden mislukt", err?.message || String(err));
+    }finally{
+      refreshStatus();
+    }
+  })();
+
   root.appendChild(sectionCard({
     title:"Modules",
     subtitle:"Klik om naar een module te gaan.",

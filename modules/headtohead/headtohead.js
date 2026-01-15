@@ -1,6 +1,7 @@
 import { el, clear } from "../../core/dom.js";
 import { sectionCard } from "../../core/layout.js";
 import { loadDataset } from "../../core/storage.js";
+import { ensureFixedDatasetLoaded } from "../../core/excel.js";
 
 /**
  * Head-to-Head (SILO)
@@ -280,13 +281,16 @@ function renderBoard({ container, a, b, rows, showMedals, showPairwise }){
 export async function mountHeadToHead(root){
   clear(root);
 
+  // Auto-load fixed dataset if needed
+  try{ await ensureFixedDatasetLoaded(); }catch(e){ /* handled below */ }
+
   const dataset = await loadDataset();
   if(!dataset || !Array.isArray(dataset.results) || !dataset.results.length){
     root.appendChild(sectionCard({
       title:"Head-to-Head",
-      subtitle:"Upload eerst een Excel-bestand (Results/Skaters/etc.) om te kunnen vergelijken.",
+      subtitle:"Geen dataset beschikbaar.",
       children:[
-        el("div", { class:"notice" }, "Nog geen dataset geladen.")
+        el("div", { class:"notice" }, "Nog geen dataset geladen (of leeg). Ga terug naar Menu om de vaste dataset opnieuw te laden.")
       ]
     }));
     return;

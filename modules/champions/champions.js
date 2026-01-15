@@ -2,6 +2,7 @@ import { el, clear } from "../../core/dom.js";
 import { sectionCard } from "../../core/layout.js";
 import { router } from "../../core/router.js";
 import { loadDataset, loadMeta } from "../../core/storage.js";
+import { ensureFixedDatasetLoaded } from "../../core/excel.js";
 
 function chip(label, active, onClick){
   const b = el("button", { type:"button", class: active ? "chip chip--on" : "chip" }, label);
@@ -89,15 +90,18 @@ function typeableDropdown({placeholder, value, options, onChange}){
 export async function mountChampions(root){
   clear(root);
 
+  // Auto-load fixed dataset if needed
+  try{ await ensureFixedDatasetLoaded(); }catch(e){ /* handled below */ }
+
   const meta = loadMeta();
   const dataset = await loadDataset();
 
   if(!dataset?.results?.length){
     root.appendChild(sectionCard({
       title:"Kampioenen",
-      subtitle:"Upload eerst een Excel met tabblad 'Results' en 'Skaters'.",
+      subtitle:"Geen dataset beschikbaar.",
       children:[
-        el("div", { class:"notice" }, "Geen dataset gekoppeld (of leeg). Ga terug naar Menu en upload je Excel."),
+        el("div", { class:"notice" }, "Geen dataset geladen (of leeg). Ga terug naar Menu om de vaste dataset opnieuw te laden."),
         el("div", { style:"height:10px" }),
         el("button", { class:"btn", type:"button", onclick:()=>router.go("home") }, "Terug naar menu")
       ]

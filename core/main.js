@@ -9,6 +9,7 @@ import { mountChampions } from "../modules/champions/champions.js";
 import { mountBiography } from "../modules/biography/biography.js";
 import { mountSettings } from "../modules/settings/settings.js";
 import { mountFinalPresentation } from "../modules/finalpresentation/finalpresentation.js";
+import { mountExcelOverview } from "../modules/exceloverview/exceloverview.js";
 
 const root = document.getElementById("appRoot");
 
@@ -21,6 +22,7 @@ const MODULES = [
   { key:"champions", label:"Kampioenen" },
   { key:"biography", label:"Biografie" },
   { key:"finalpresentation", label:"A Final" },
+  { key:"exceloverview", label:"Excel" },
 ];
 
 function updateModuleNav(active){
@@ -82,6 +84,7 @@ router.register("champions", safeMount(mountChampions, "champions"));
 router.register("biography", safeMount(mountBiography, "biography"));
 router.register("settings", safeMount(mountSettings, "settings"));
 router.register("finalpresentation", safeMount(mountFinalPresentation, "finalpresentation"));
+router.register("exceloverview", safeMount(mountExcelOverview, "exceloverview"));
 
 document.getElementById("btnGoHome").addEventListener("click", () => router.go("home"));
 document.getElementById("btnGoSettings").addEventListener("click", () => router.go("settings"));
